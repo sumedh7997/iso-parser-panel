@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>VISA Recon Portal MVP</title>
+	<link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+	<main class="shell">
+		<header>
+			<p class="eyebrow">LOCAL TEST WORKSPACE</p>
+			<h1>VISA Recon Portal</h1>
+			<p>Patch a known-good CTF template using database values. No values leave this browser.</p>
+		</header>
+		<section class="notice"><strong>Test-run safeguard.</strong> Output is template-preserving, but mappings marked
+			“verify” need comparison with the Visa PDF and approved CTF before use.</section>
+		<div class="layout">
+			<form id="recon-form" novalidate>
+				<section class="section">
+					<h2>Transaction details</h2>
+					<p class="helper">The approved CTF template is built into this test workspace. Enter only the transaction
+						values to be placed into its records.</p>
+					<div class="fields">
+						<label>Card number <span class="required">*</span><small>DB column: full PAN source to be confirmed · ISO:
+								DE2 · V22200 97–115</small><input id="pan" inputmode="numeric" placeholder="Enter card number"></label>
+						<label>Transaction date and time <span class="required">*</span><small>DB column: <code>TranTime</code> ·
+								parses to V22200 and V22210 dates/times</small><input id="tranTime"
+								placeholder="Enter the value from TranTime"></label>
+						<label>Transaction identifier / TraceId <span class="required">*</span><small>DB column:
+								<code>TraceId</code> · ISO: DE62.2 · V22200 44–58</small><input id="traceId" inputmode="numeric"
+								placeholder="Enter TraceId"></label>
+						<label>RRN <span class="required">*</span><small>DB column: <code>RetrievalReferenceNumber</code> · ISO:
+								DE37 · V22200 63–74</small><input id="rrn" inputmode="numeric" placeholder="Enter RRN"></label>
+						<label>STAN <span class="required">*</span><small>DB column: <code>SystemTraceAuditNumber</code> · ISO: DE11
+								· V22200 75–80</small><input id="stan" inputmode="numeric" placeholder="Enter STAN"></label>
+						<label>Transaction amount USD <span class="required">*</span><small>DB column:
+								<code>TransactionAmount</code> · ISO: DE4 · encoded automatically using the configured amount
+								rule</small><input id="amount" inputmode="decimal" placeholder="Enter transaction amount"></label>
+						<label>Merchant type <small>DB column: <code>MerchantType</code> · ISO: DE18 · V22220 15–18</small><input
+								id="merchantType" inputmode="numeric" placeholder="Enter merchant type if available"></label>
+						<label>Acquiring institution ID <small>DB column: <code>AcquiringInsitutionIDCode</code> · ISO: DE32 ·
+								V22210 19–29</small><input id="acquirerId" inputmode="numeric"
+								placeholder="Enter institution ID if available"></label>
+					</div>
+				</section>
+				<section class="section">
+					<h2>Generation options</h2><label class="check"><input id="patchV22260" type="checkbox" checked> Update V22260
+						amounts <small>Uses the included template’s existing V22260 record.</small></label>
+					<div class="actions"><button class="primary" type="submit">Validate and generate</button></div>
+				</section>
+			</form>
+			<aside class="results" aria-live="polite">
+				<h2>Generation review</h2>
+				<div id="summary" class="empty">Enter transaction values, then generate.</div>
+				<div id="derived"></div>
+				<div id="issues"></div>
+				<div id="actions" hidden class="actions"><button id="copy" type="button">Copy output</button><button
+						id="download" type="button">Download CTF</button><button id="download-report" type="button">Download audit
+						report</button></div>
+			</aside>
+		</div>
+		<section class="section output">
+			<h2>Generated fixed-width output</h2><textarea id="output" rows="13" readonly
+				placeholder="Validated output appears here."></textarea>
+		</section>
+	</main>
+	<script defer src="ctf-template.js?v=1"></script>
+	<script defer src="mapping.js?v=1"></script>
+	<script defer src="app.js?v=1"></script>
+</body>
+
+</html>
