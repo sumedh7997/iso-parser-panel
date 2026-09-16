@@ -1,0 +1,3 @@
+# Node and dependencies to be ignored
+dist
+node_modules

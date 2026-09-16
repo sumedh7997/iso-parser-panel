@@ -1,0 +1,1 @@
+export default function StaticSection({eyebrow,title,children,actions}){return <section className="static-section"><header><div><span>{eyebrow}</span><h3>{title}</h3></div>{actions}</header><div className="static-section-body">{children}</div></section>}
