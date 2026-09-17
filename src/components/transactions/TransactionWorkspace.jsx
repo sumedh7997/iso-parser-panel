@@ -5,16 +5,12 @@ import {validateTransaction} from '../../validation/visaReconValidation.js';
 import {generateLegacy0200} from '../../services/visa/legacyEngine.js';
 import {generateBatch} from '../../services/visa/batchEngine.js';
 
-function randomApprovalCode(){return String(Math.floor(100000+Math.random()*900000));}
-
 export default function TransactionWorkspace(){
  const [transactions,setTransactions]=useState([emptyTransaction(1)]);
  const [expanded,setExpanded]=useState(transactions[0].id);
  const [batchResult,setBatchResult]=useState(null);
  const [globalError,setGlobalError]=useState('');
- const [approvalWarning,setApprovalWarning]=useState(null);
  const errorRef=useRef(null);
- const approvalRef=useRef(null);
 
  const update=(id,key,value)=>setTransactions(prev=>prev.map(t=>{
    if(t.id!==id)return t;
@@ -24,48 +20,98 @@ export default function TransactionWorkspace(){
  }));
 
  const updateTransaction=(id,key,value)=>{
+   if(key==='messageType'){
+     setTransactions(prev=>prev.map(t=>{
+       if(t.id!==id)return t;
+       if(value==='0420'){
+         // Start the reversal form cleanly. The original transaction is
+         // selected separately and only its proven source fields are copied.
+         return {
+           ...t,
+           messageType:value,
+           pan:'',
+           tranTime:'',
+           traceId:'',
+           rrn:'',
+           stan:'',
+           approvalCode:'',
+           amount:'',
+           merchantType:'',
+           acquirerId:'',
+           originalTransactionId:'',
+           originalMessageType:'',
+           originalSTAN:'',
+           originalTranTime:'',
+           originalAcquirerId:'',
+           validationErrors:{}
+         };
+       }
+       return {...t,messageType:value,originalTransactionId:''};
+     }));
+     return;
+   }
+
    if(key==='originalTransactionId'){
      setTransactions(prev=>{
        const selected=prev.find(t=>t.id===value);
        return prev.map(t=>{
          if(t.id!==id)return t;
-         const next={...t,originalTransactionId:value};
-         if(t.messageType==='0220' && selected?.messageType==='0100'){
-           next.pan=selected.pan||t.pan;
-           next.tranTime=selected.tranTime||t.tranTime;
-           next.traceId=selected.traceId||t.traceId;
-           next.rrn=selected.rrn||t.rrn;
-           next.stan=selected.stan||t.stan;
-           next.merchantType=selected.merchantType||t.merchantType;
-           next.acquirerId=selected.acquirerId||t.acquirerId;
-         }
-         if(t.messageType==='0420' && selected){
-           // 0420 reversal: copy the original transaction identifiers/data that
-           // are used to associate the reversal with the selected transaction.
-           // Keep the reversal's STAN, transaction date/time, and amount manual.
-           next.pan=selected.pan||t.pan;
-           next.rrn=selected.rrn||t.rrn;
-           next.traceId=selected.traceId||t.traceId;
-           next.merchantType=selected.merchantType||t.merchantType;
-           next.acquirerId=selected.acquirerId||t.acquirerId;
 
-           // Populate the DE90 source fields from the selected original.
-           next.originalMessageType=selected.messageType||'';
-           next.originalSTAN=selected.stan||'';
-           next.originalTranTime=selected.tranTime||'';
-           next.originalAcquirerId=selected.acquirerId||'';
+         if(t.messageType==='0220'){
+           const next={...t,originalTransactionId:value};
+           if(selected?.messageType==='0100'){
+             // Optional source transaction: copy its relevant request-side
+             // values as starting values, but keep every field editable.
+             // Approval code is deliberately not sourced from 0100 because
+             // DE38 arrives in the 0110 response/database flow.
+             next.pan=selected.pan||'';
+             next.tranTime=selected.tranTime||'';
+             next.traceId=selected.traceId||'';
+             next.rrn=selected.rrn||'';
+             next.stan=selected.stan||'';
+             next.approvalCode='';
+             next.amount=selected.amount||'';
+             next.merchantType=selected.merchantType||'';
+             next.acquirerId=selected.acquirerId||'';
+           }
+           return next;
          }
-         if(!value && t.messageType==='0420'){
-           next.originalMessageType='';
-           next.originalSTAN='';
-           next.originalTranTime='';
-           next.originalAcquirerId='';
+
+         if(t.messageType==='0420'){
+           // Only copy fields whose ISO/CTF source is the selected original.
+           // Reversal-specific values remain blank/manual.
+           const next={
+             ...t,
+             originalTransactionId:value,
+             pan:selected?.pan||'',
+             traceId:selected?.traceId||'',
+             rrn:selected?.rrn||'',
+             merchantType:selected?.merchantType||'',
+             acquirerId:selected?.acquirerId||'',
+             approvalCode:selected?.approvalCode||'',
+             originalMessageType:selected?.messageType||'',
+             originalSTAN:selected?.stan||'',
+             originalTranTime:selected?.tranTime||'',
+             originalAcquirerId:selected?.acquirerId||''
+           };
+           if(!selected){
+             next.pan=''; next.traceId=''; next.rrn=''; next.merchantType='';
+             next.acquirerId=''; next.approvalCode='';
+           }
+           // Deliberately do NOT populate: reversal STAN, reversal TranTime,
+           // reversal amount. These belong to the new 0420 request.
+           next.stan='';
+           next.tranTime='';
+           next.amount='';
+           return next;
          }
-         return next;
+
+         return {...t,originalTransactionId:value};
        });
      });
      return;
    }
+
    update(id,key,value);
  };
 
@@ -94,33 +140,14 @@ export default function TransactionWorkspace(){
      setGlobalError('Generation blocked. Correct the highlighted fields.');
      return;
    }
-   const missingApproval=next.find(t=>t.messageType==='0220'&&!String(t.approvalCode||'').trim());
-   if(missingApproval){
-     setExpanded(missingApproval.id);
-     setApprovalWarning({transactionId:missingApproval.id,transactionNumber:missingApproval.number});
-     return;
-   }
-   generateWith(next);
- };
-
- const addApprovalCode=()=>{
-   const id=approvalWarning.transactionId;
-   setApprovalWarning(null);
-   setExpanded(id);
-   setTimeout(()=>{const el=document.getElementById(`${id}-approvalCode`);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus();}},50);
- };
- const continueWithoutApproval=()=>{
-   const id=approvalWarning.transactionId;
-   const code=randomApprovalCode();
-   setTransactions(prev=>prev.map(t=>t.id===id?{...t,approvalCode:code}:t));
-   setApprovalWarning(null);
-   const next=transactions.map(t=>t.id===id?{...t,approvalCode:code}:t);
+   // 0220 approval code is optional. If supplied, it is written to DE38;
+   // if omitted, generation still proceeds for standalone or linked 0220 use.
    generateWith(next);
  };
 
  useEffect(()=>{if(globalError&&!transactions.some(t=>Object.values(t.validationErrors||{}).some(Boolean))){const timer=setTimeout(()=>setGlobalError(''),5000);return()=>clearTimeout(timer)}},[globalError,transactions]);
  const total=useMemo(()=>transactions.reduce((s,t)=>s+Number(t.amount||0),0),[transactions]);
  return <div className="workspace"><div className="workspace-top"><div><span className="eyebrow">VISA / RECONSTRUCTION WORKSPACE</span><h1>VISA Recon Parser</h1><p>Build one validated CTF from one or more transactions.</p></div><span className="ready-pill">● Parser Ready</span></div>{globalError&&<div ref={errorRef} className="global-error"><strong>{globalError}</strong><button onClick={()=>setGlobalError('')}>×</button></div>}<div className="batch-summary"><span><b>{transactions.length}</b> transaction{transactions.length!==1?'s':''}</span><span>Estimated amount <b>USD {total.toFixed(2)}</b></span></div><div className="transactions">{transactions.map(t=><TransactionCard key={t.id} transaction={t} transactions={transactions} expanded={expanded===t.id} onToggle={()=>setExpanded(expanded===t.id?null:t.id)} onRemove={()=>remove(t.id)} onChange={(k,v)=>updateTransaction(t.id,k,v)} errors={t.validationErrors||{}}/>)}</div><div className="batch-actions"><button className="secondary" onClick={add}>+ Add New Transaction</button><button className="primary" onClick={handleGenerate}>Validate and Generate Final CTF <span>→</span></button></div>{batchResult&&<section className="output-card"><header><div><span>GENERATION RESULT</span><h2>Final CTF</h2></div><span className="success-pill">Generated</span></header><div className="result-stats"><span>{batchResult.report.transactionCount} transactions</span><span>{batchResult.report.detailRecordCount} detail records</span><span>USD {batchResult.report.totalAmount.toFixed(2)}</span></div><textarea readOnly value={batchResult.output}/><div className="batch-actions"><button className="secondary" onClick={()=>navigator.clipboard.writeText(batchResult.output)}>Copy Output</button><button className="secondary" onClick={()=>{const blob=new Blob([batchResult.output],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='visa-recon-output.ctf';a.click();}}>Download CTF</button></div></section>}
- {approvalWarning&&<div className="modal-backdrop"><div className="warning-modal" ref={approvalRef} role="dialog" aria-modal="true"><span className="eyebrow">0220 APPROVAL CODE</span><h2>Approval Code is missing</h2><p>Transaction {approvalWarning.transactionNumber} does not have DE38. The approval code is important for matching the 0220 completion to the original preauthorization.</p><p className="warning-note">You can add the approval code manually, or continue anyway. Continuing will generate a synthetic 6-digit approval code, so the transaction is expected not to match the original preauthorization.</p><div className="modal-actions"><button className="secondary" onClick={addApprovalCode}>Add Approval Code</button><button className="primary" onClick={continueWithoutApproval}>Continue Anyway</button></div></div></div>}
+
  </div>
 }

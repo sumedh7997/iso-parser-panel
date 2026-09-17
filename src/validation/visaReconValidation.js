@@ -90,6 +90,7 @@ export function validateTransaction(values, type='0200') {
   for(const [key,fn] of [['merchantType',validateMerchantType],['acquirerId',validateAcquirerId],['approvalCode',validateApprovalCode]]){ const r=fn(values[key]||''); if(r.error) errors[key]=r.error; }
 
   if(type==='0420'){
+    if(!values.originalTransactionId) errors.originalTransactionId='Select the original transaction for 0420.';
     if(!values.originalMessageType) errors.originalMessageType='Original Message Type is required for 0420.';
     if(!values.originalSTAN) errors.originalSTAN='Original STAN is required for 0420.';
     if(!values.originalTranTime) errors.originalTranTime='Original transaction date and time is required for 0420.';
