@@ -1,3 +1,5 @@
+import { generateUUID } from '../utils/uuid';
+
 export const messageTypes=[
  {value:'0100',label:'0100 — Preauthorization'},
  {value:'0200',label:'0200 — General Transaction'},
@@ -6,12 +8,15 @@ export const messageTypes=[
 ];
 
 export const emptyTransaction=(number)=>({
- id:crypto.randomUUID(),
+ id:generateUUID(),
  number,
  messageType:'0200',
  pan:'',
  tranTime:'',
- traceId:'',
+ networkReference:'',
+ processingCode:'',
+ posEntryMode:'',
+ currencyCode:'840',
  rrn:'',
  stan:'',
  approvalCode:'',

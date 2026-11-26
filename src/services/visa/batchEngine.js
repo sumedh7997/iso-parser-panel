@@ -4,13 +4,19 @@ import { encodeAmount, parseTranTime, patch } from './legacyEngine.js';
 const RESPONSE={ '0100':'0110','0200':'0210','0220':'0230','0400':'0410','0420':'0430' };
 const REVERSAL_ORIGINS=new Set(['0100','0200','0220']);
 
+function normalizeVisaRecord(line){
+  // The legacy templates contain trailing padding beyond the 130-character CTF width.
+  // Preserve all defined field positions, trim only the excess tail, and pad short records.
+  return String(line).slice(0,130).padEnd(130,' ');
+}
+
 function cloneBlock(type){
   if(type==='0100') return proven0100ReferenceBlock.map(x=>x);
   if(type==='0220') return proven0220ReferenceBlock.map(x=>x);
   if(type==='0420') return recent0420ReferenceBlock.map(x=>x);
   const source=seniorReferenceBlocks[type] || seniorReferenceBlocks['0200'];
   if(!source) throw new Error(`No reference CTF block available for ${type}.`);
-  return source.map(x=>x);
+  return source.map(normalizeVisaRecord);
 }
 
 function patchCommon(block, values, type, original){
@@ -116,6 +122,7 @@ export function generateBatch(transactions, patchV22260=true){
   if(errors.length) throw new Error(errors.join('\n'));
 
   const first=parseTranTime(transactions[0].tranTime);
+<<<<<<< HEAD
   // VSS header carries the file run/processing date, which is independent of
   // the transaction's local date. The proven 2026 matched file was run on
   // 17-Sep while the transaction itself was dated 15-Sep.
@@ -124,6 +131,10 @@ export function generateBatch(transactions, patchV22260=true){
   let headerLine='V22000'+runDate+'9999990002          VSS      '+runDate+' '.repeat(83);
   headerLine=headerLine.slice(0,130);
 
+=======
+  let headerLine='V22000'+first.onlineSettlementDate+'9999990002          VSS      '+first.vssProcessingDate+' '.repeat(83);
+  headerLine=normalizeVisaRecord(headerLine);
+>>>>>>> 284efca (Implemented base MDS reconciliation template and form fields and initial file mapping &  generation)
   const detail=[];
   for(const t of transactions){
     const selectedOriginal=t.originalTransactionId?byId.get(t.originalTransactionId):null;
@@ -134,6 +145,7 @@ export function generateBatch(transactions, patchV22260=true){
   }
 
   const trailerBase='V22900'+'9999990002'.padEnd(20,' ');
+<<<<<<< HEAD
   const trailer=trailerBase+String(detail.length).padStart(11,'0')+' '.repeat(93);
   const allRecords=[headerLine,...detail,trailer];
 
@@ -149,4 +161,12 @@ export function generateBatch(transactions, patchV22260=true){
       totalAmount:transactions.reduce((sum,t)=>sum+Number(t.amount||0),0)
     }
   };
+=======
+  const trailer=normalizeVisaRecord(trailerBase+String(detail.length).padStart(11,'0')+' '.repeat(93));
+  // Enforce the CTF width on every record type, including records whose fields are not mapped.
+  const allRecords=[headerLine,...detail,trailer].map(normalizeVisaRecord);
+  const invalidRecord=allRecords.findIndex(record=>record.length!==130);
+  if(invalidRecord!==-1) throw new Error(`CTF record ${invalidRecord+1} (${allRecords[invalidRecord].slice(0,6).trim()}) could not be normalized to 130 characters.`);
+  return {output:allRecords.join('\r\n'),report:{transactionCount:transactions.length,detailRecordCount:detail.length,totalAmount:transactions.reduce((sum,t)=>sum+Number(t.amount||0),0)}};
+>>>>>>> 284efca (Implemented base MDS reconciliation template and form fields and initial file mapping &  generation)
 }

@@ -7,7 +7,12 @@
     "dev": "vite",
     "build": "vite",
     "preview": "vite preview",
+<<<<<<< HEAD
     "verify:0420": "node scripts/verify-0420.mjs"
+=======
+    "test:mds": "node scripts/verify-mds-engine.mjs",
+    "test:visa": "node scripts/verify-visa-record-lengths.mjs"
+>>>>>>> 284efca (Implemented base MDS reconciliation template and form fields and initial file mapping &  generation)
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.1.1",
